@@ -6,8 +6,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from cartlab import crdt
-from cartlab.store import Store
+from cartmerge import crdt
+from cartmerge.store import Store
 
 
 class StoreTests(unittest.TestCase):

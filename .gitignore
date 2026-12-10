@@ -1,4 +1,4 @@
-.cartlab-data/
+.cartmerge-data/
 __pycache__/
 *.pyc
 .venv/

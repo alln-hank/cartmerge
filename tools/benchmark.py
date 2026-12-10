@@ -19,7 +19,7 @@ def percentile(samples: list[float], ratio: float) -> float:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="CartLab 50% 热点购物车压测")
+    parser = argparse.ArgumentParser(description="CartMerge 50% 热点购物车压测")
     parser.add_argument("--url", default="http://127.0.0.1:8760")
     parser.add_argument("--requests", type=int, default=120)
     parser.add_argument("--workers", type=int, default=8)

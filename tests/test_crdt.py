@@ -2,7 +2,7 @@ import copy
 import random
 import unittest
 
-from cartlab import crdt
+from cartmerge import crdt
 
 
 def add(state, actor, request_id, added_by=None):

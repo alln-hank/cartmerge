@@ -1096,7 +1096,7 @@ createApp({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `cartlab-${experiment.id}-${snapshot.cart_id}.json`;
+      link.download = `cartmerge-${experiment.id}-${snapshot.cart_id}.json`;
       link.click();
       URL.revokeObjectURL(url);
       say("本轮购物车状态、步骤判定和客户端请求时间线已导出。");

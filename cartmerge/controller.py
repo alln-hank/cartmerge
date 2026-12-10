@@ -68,7 +68,7 @@ class Lab:
         if current and current.poll() is None:
             return
         db_path = self.data_dir / f"node-{node}.sqlite3"
-        command = [sys.executable, "-m", "cartlab.replica", "--id", node,
+        command = [sys.executable, "-m", "cartmerge.replica", "--id", node,
                    "--port", str(NODE_PORTS[node]), "--database", str(db_path),
                    "--manager", "http://127.0.0.1:8760"]
         if joining:
@@ -220,7 +220,7 @@ lab: Lab | None = None
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global lab
-    data_dir = Path(os.environ.get("CARTLAB_DATA_DIR", str(ROOT / ".cartlab-data"))).resolve()
+    data_dir = Path(os.environ.get("CARTMERGE_DATA_DIR", str(ROOT / ".cartmerge-data"))).resolve()
     lab = Lab(data_dir)
     for node in "ABC":
         await lab.start_node(node)
@@ -230,14 +230,14 @@ async def lifespan(_: FastAPI):
     await lab.close()
 
 
-app = FastAPI(title="CartLab 控制台", lifespan=lifespan)
+app = FastAPI(title="CartMerge 控制台", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/api/health")
 def api_health():
-    return {"ok": True, "service": "CartLab"}
+    return {"ok": True, "service": "CartMerge"}
 
 
 @app.post("/internal/transport")

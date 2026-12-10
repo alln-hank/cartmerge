@@ -1,6 +1,6 @@
-# CartLab：网络分区下的分布式购物车
+# CartMerge：网络分区下的分布式购物车
 
-CartLab 是一个用于并行与分布式计算课程的购物车实验系统。手机端和电脑端连接不同副本，同时修改同一个购物车。实验通过消息层注入分区、重复投递、延迟、乱序、丢弃响应和节点宕机，观察副本合并与恢复。
+CartMerge 是一个用于并行与分布式计算课程的购物车实验系统。手机端和电脑端连接不同副本，同时修改同一个购物车。实验通过消息层注入分区、重复投递、延迟、乱序、丢弃响应和节点宕机，观察副本合并与恢复。
 
 ## 系统结构
 
@@ -38,7 +38,7 @@ FastAPI 控制服务 :8760
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m cartlab.controller
+python -m cartmerge.controller
 ```
 
 终端二，启动 Vue 开发服务器。
@@ -49,7 +49,7 @@ npm install
 npm run dev
 ```
 
-打开 <http://127.0.0.1:5173>。API 服务为 <http://127.0.0.1:8760>。默认启动 A、B、C，D 在迁移实验时启动。按 `Ctrl+C` 关闭控制服务及它启动的副本进程。SQLite 数据保存在 `.cartlab-data/`。
+打开 <http://127.0.0.1:5173>。API 服务为 <http://127.0.0.1:8760>。默认启动 A、B、C，D 在迁移实验时启动。按 `Ctrl+C` 关闭控制服务及它启动的副本进程。SQLite 数据保存在 `.cartmerge-data/`。
 
 运行 CRDT 与 SQLite 单元测试。
 
@@ -68,7 +68,7 @@ docker compose -f compose.yaml up --build
 如果 Docker Hub 拉取基础镜像超时，可从 Amazon ECR Public 的 Docker 官方镜像库构建。
 
 ```powershell
-docker compose build --build-arg CARTLAB_NODE_IMAGE=public.ecr.aws/docker/library/node:22-alpine --build-arg CARTLAB_PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.12-slim
+docker compose build --build-arg CARTMERGE_NODE_IMAGE=public.ecr.aws/docker/library/node:22-alpine --build-arg CARTMERGE_PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.12-slim
 docker compose up --no-build
 ```
 
@@ -115,8 +115,8 @@ python tools/benchmark.py --requests 120 --workers 8
 ## 目录
 
 ```text
-cartlab/
-  cartlab/
+cartmerge/
+  cartmerge/
     crdt.py        购物车实例、观察删除、版本向量与合并
     store.py       SQLite 事务、CAS 与分片导入
     replica.py     独立副本 HTTP 服务

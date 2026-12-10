@@ -66,7 +66,7 @@ async def lifespan(_: FastAPI):
     store.close()
 
 
-app = FastAPI(title="CartLab Replica", lifespan=lifespan)
+app = FastAPI(title="CartMerge Replica", lifespan=lifespan)
 
 
 @app.get("/health")
