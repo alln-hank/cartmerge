@@ -1,0 +1,6 @@
+.cartlab-data/
+.git/
+.venv/
+**/__pycache__/
+web/node_modules/
+web/dist/

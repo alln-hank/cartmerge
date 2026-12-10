@@ -1,0 +1,191 @@
+<div class="app-frame">
+  <aside class="rail">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><strong>CartLab</strong></div>
+    <nav aria-label="实验台导航">
+      <button :aria-current="activeTab === 'labs' ? 'page' : null" @click="activeTab = 'labs'"><span aria-hidden="true">▸</span>引导实验</button>
+      <button :aria-current="activeTab === 'cart' ? 'page' : null" @click="activeTab = 'cart'"><span aria-hidden="true">⊕</span>双端购物车</button>
+      <button :aria-current="activeTab === 'messages' ? 'page' : null" @click="activeTab = 'messages'"><span aria-hidden="true">≡</span>消息日志</button>
+    </nav>
+    <div class="rail-note"><span>写入确认</span><strong>W = 1</strong></div>
+  </aside>
+
+  <main class="workspace">
+    <header class="workspace-head">
+      <div>
+        <p class="context">并行与分布式计算</p>
+        <h1>{{ pageTitles[activeTab] }}</h1>
+      </div>
+      <button class="button secondary" :disabled="busy || !status" @click="act('reset')">新建实验购物车</button>
+    </header>
+
+    <section class="live" aria-label="实时副本状态">
+      <div class="live-head">
+        <h2>实时副本</h2>
+        <code>{{ status?.cart_id ?? '连接中' }}</code>
+      </div>
+      <div class="replicas">
+        <article v-for="id in ['A', 'B', 'C', 'D']" :key="id" class="node-row">
+          <span class="replica-name"><i :class="{ready: nodeState(id)?.ready, joining: nodeState(id)?.online && !nodeState(id)?.ready}"></i>副本 {{ id }}</span>
+          <strong>{{ nodeState(id)?.ready ? cartFor(id).quantity : '–' }}</strong>
+          <small>{{ nodeState(id)?.ready ? '件商品' : !status ? '连接中' : nodeState(id)?.online ? '导入中' : '离线' }}</small>
+        </article>
+      </div>
+      <div class="live-foot">
+        <span v-if="status">{{ onlineCount }} 个副本就绪 · {{ status.converged ? '就绪副本内容一致' : '就绪副本内容有差异' }}</span>
+        <span v-else>正在读取副本状态</span>
+        <button class="text-button" @click="activeTab = 'messages'">待投递 {{ dispatch.pending.length }} 份 <span aria-hidden="true">↗</span></button>
+      </div>
+      <details v-if="onlineCount" class="versions">
+        <summary>查看版本向量</summary>
+        <dl>
+          <div v-for="id in ['A', 'B', 'C', 'D'].filter(id => nodeState(id)?.ready)" :key="id">
+            <dt>{{ id }}</dt><dd><code>{{ JSON.stringify(cartFor(id).vv) }}</code></dd>
+          </div>
+        </dl>
+      </details>
+    </section>
+
+    <p v-if="error" class="alert error" role="alert">{{ error }}</p>
+    <p v-else-if="notice" class="alert" role="status">{{ notice }}</p>
+
+    <section v-if="activeTab === 'labs'" class="lab-grid">
+      <article class="panel">
+        <label class="scenario-picker">选择实验
+          <select :value="selectedLab.id" :disabled="busy" @change="selectLab(labs.find(lab => lab.id === $event.target.value))">
+            <option v-for="lab in labs" :key="lab.id" :value="lab.id">{{ lab.title }}</option>
+          </select>
+        </label>
+        <div class="scenario-copy">
+          <h2>{{ selectedLab.title }}</h2>
+          <p>{{ selectedLab.intro }}</p>
+        </div>
+        <div class="prediction">
+          <h3>预期结果</h3>
+          <p>{{ selectedLab.prediction }}</p>
+        </div>
+        <div v-if="selectedLab.id === 'hot'" class="hot-form">
+          <label>请求数<input v-model.number="hotRequests" type="number" min="2" max="1000" step="2" :disabled="busy || stepIndex > 0"></label>
+          <label>并发数<input v-model.number="hotWorkers" type="number" min="1" max="64" :disabled="busy || stepIndex > 0"></label>
+        </div>
+        <dl v-if="selectedLab.id === 'hot' && hotResult" class="metrics">
+          <div><dt>成功请求</dt><dd>{{ hotResult.completed }} / {{ hotResult.total }}</dd></div>
+          <div><dt>失败请求</dt><dd>{{ hotResult.failed }}</dd></div>
+          <div><dt>吞吐量</dt><dd>{{ hotResult.throughput.toFixed(1) }} req/s</dd></div>
+          <div><dt>P95 延迟</dt><dd>{{ hotResult.p95.toFixed(1) }} ms</dd></div>
+          <div><dt>P50 延迟</dt><dd>{{ hotResult.p50.toFixed(1) }} ms</dd></div>
+          <div><dt>热点确认 / 实读</dt><dd>{{ hotResult.hotCompleted }} / {{ hotResult.hotQuantity }}</dd></div>
+        </dl>
+        <div v-if="migration && selectedLab.id === 'migration'" class="migration">
+          <label for="migration-progress">副本 D 已收 {{ migration.sent }} / {{ migration.total }} 片</label>
+          <progress id="migration-progress" :value="migration.sent" :max="migration.total"></progress>
+        </div>
+      </article>
+
+      <section class="panel execution" aria-label="执行记录">
+        <div class="section-head">
+          <h2>执行记录</h2>
+          <span>{{ stepResults.filter(result => result.passed).length }} / {{ selectedLab.steps.length }} 步通过</span>
+        </div>
+        <ol class="steps">
+          <li v-for="(step, index) in selectedLab.steps" :key="step" :aria-current="stepIndex === index ? 'step' : null">
+            <span class="step-number">{{ index + 1 }}</span>
+            <div>
+              <h3>{{ step }}</h3>
+              <template v-if="stepResults.find(result => result.index === index)">
+                <p class="step-result" :class="{failed: !stepResults.find(result => result.index === index).passed}">
+                  <strong>{{ stepResults.find(result => result.index === index).passed ? '通过' : '未通过' }}</strong>
+                  {{ stepResults.find(result => result.index === index).detail }}
+                </p>
+              </template>
+              <p v-else-if="stepIndex === index" class="muted">{{ busy ? '执行中…' : '等待执行' }}</p>
+            </div>
+          </li>
+        </ol>
+        <div class="action-row">
+          <button v-if="currentStep" class="button primary" :disabled="busy || !status" @click="runGuidedStep">{{ busy ? '正在执行…' : stepResults.find(result => result.index === stepIndex && result.passed) ? '继续下一步' : '执行当前步骤' }}</button>
+          <strong v-else class="complete">本实验全部通过</strong>
+          <button class="button secondary" :disabled="busy || stepIndex === 0" @click="previousStep">上一步</button>
+          <button class="button secondary" :disabled="busy || !status" @click="run(restartSelectedLab)">重新开始</button>
+          <button class="button secondary" :disabled="busy || stepResults.length === 0" @click="run(exportExperiment)">导出 JSON</button>
+        </div>
+      </section>
+    </section>
+
+    <section v-if="activeTab === 'cart'" class="panel">
+      <table class="cart-table">
+        <caption>同一购物车的两端读数</caption>
+        <thead><tr>
+          <th scope="col">商品</th>
+          <th v-for="client in clients" :key="client.key" scope="col">
+            <label>{{ client.name }}
+              <select v-model="phones[client.key]" :aria-label="client.name + '所连副本'">
+                <option v-for="id in ['A', 'B', 'C', 'D']" :key="id" :value="id">副本 {{ id }}</option>
+              </select>
+            </label>
+          </th>
+        </tr></thead>
+        <tbody><tr v-for="product in catalog" :key="product.sku">
+          <th scope="row"><span aria-hidden="true">{{ product.emoji }}</span> {{ product.name }}<small>¥{{ product.price.toFixed(2) }}</small></th>
+          <td v-for="client in clients" :key="client.key">
+            <div class="quantity-control">
+              <button :aria-label="client.name + '减一件' + product.name" :disabled="busy || !nodeState(phones[client.key])?.ready || !quantity(phones[client.key], product.sku)" @click="remove(phones[client.key], product.sku)">−</button>
+              <strong>{{ nodeState(phones[client.key])?.ready ? quantity(phones[client.key], product.sku) : '–' }}</strong>
+              <button :aria-label="client.name + '加一件' + product.name" :disabled="busy || !nodeState(phones[client.key])?.ready" @click="add(phones[client.key], product.sku)">+</button>
+            </div>
+            <small v-if="nodeState(phones[client.key])?.ready && membersFor(phones[client.key], product.sku).length" class="members">{{ [...new Set(membersFor(phones[client.key], product.sku))].join('、') }}</small>
+          </td>
+        </tr></tbody>
+        <tfoot><tr><th scope="row">合计</th><td v-for="client in clients" :key="client.key">{{ nodeState(phones[client.key])?.ready ? '¥' + (cartFor(phones[client.key]).total_cents / 100).toFixed(2) : '–' }}</td></tr></tfoot>
+      </table>
+      <details class="controls">
+        <summary>副本与网络控制</summary>
+        <p class="muted">当前 {{ dispatch.network.blocked?.length || 0 }} 条链路阻断 · {{ dispatch.network.copies || 1 }} 份投递 · 基础延迟 {{ dispatch.network.delay_ms || 0 }} ms</p>
+        <div class="action-row">
+          <button v-for="node in status?.nodes || []" :key="node.node" class="button secondary" :disabled="busy" @click="act(node.online ? 'node-stop:' + node.node : node.node === 'D' ? 'migrationStart' : 'node-start:' + node.node)">{{ node.online ? '停止' : node.node === 'D' ? '导入' : '启动' }} {{ node.node }}</button>
+          <button class="button secondary" :disabled="busy" @click="act('isolate')">隔离 A</button>
+          <button class="button secondary" :disabled="busy" @click="act('heal')">恢复链路</button>
+          <button class="button secondary" :disabled="busy" @click="act('copies')">投递三份</button>
+          <button class="button secondary" :disabled="busy" @click="act('reorder')">延迟与乱序</button>
+        </div>
+        <div v-if="migration && migration.status !== 'complete'" class="action-row migration">
+          <button class="button secondary" :disabled="busy || migration.sent >= migration.total" @click="act('migrationStep')">发送下一分片（{{ migration.sent }}/{{ migration.total }}）</button>
+          <button class="button secondary" :disabled="busy || migration.sent !== migration.total" @click="act('migrationCommit')">提交导入</button>
+        </div>
+      </details>
+    </section>
+
+    <section v-if="activeTab === 'messages'" class="panel journal">
+      <div class="section-head">
+        <h2>待投递</h2>
+        <button class="button secondary" :disabled="busy" @click="run(() => setNetwork({manual: !dispatch.network.manual}, dispatch.network.manual ? '已恢复自动投递' : '已暂停自动投递'))">{{ dispatch.network.manual ? '恢复自动投递' : '暂停自动投递' }}</button>
+      </div>
+      <p v-if="!dispatch.pending.length" class="muted">队列为空</p>
+      <ul v-else class="journal-list">
+        <li v-for="packet in dispatch.pending" :key="packet.id">
+          <div><strong>#{{ packet.id }} · {{ packet.source }} → {{ packet.target }}</strong><small>{{ packet.reason }} · 第 {{ packet.copy }}/{{ packet.copies }} 份</small></div>
+          <div class="action-row">
+            <button class="button secondary" :disabled="busy" @click="act('deliver:' + packet.id)">立即投递</button>
+            <button class="button secondary" :disabled="busy" @click="act('drop:' + packet.id)">丢弃</button>
+          </div>
+        </li>
+      </ul>
+      <h2>最近投递</h2>
+      <p v-if="!dispatch.recent.length" class="muted">暂无投递记录</p>
+      <ul v-else class="journal-list">
+        <li v-for="packet in dispatch.recent.slice(0, 20)" :key="packet.id">
+          <div><strong>#{{ packet.id }} · {{ packet.source }} → {{ packet.target }}</strong><small>{{ packet.reason }} · {{ packet.status }}<template v-if="packet.status === 'delivered'"> · {{ packet.changed?.length ? '状态已更新' : '内容无变化' }}</template></small></div>
+        </li>
+      </ul>
+      <h2>请求与提交时间线</h2>
+      <p v-if="!operations.length" class="muted">暂无客户端请求</p>
+      <ul v-else class="journal-list">
+        <li v-for="attempt in operations.slice(0, 12)" :key="attempt.request_id + attempt.started_at">
+          <div>
+            <strong>{{ attempt.request_id.slice(0, 14) }} · {{ attempt.node }} · {{ attempt.status }}</strong>
+            <small>请求 {{ formatTime(attempt.started_at) }}<template v-if="attempt.node_reply_at"> · 节点应答 {{ formatTime(attempt.node_reply_at) }}</template><template v-if="attempt.client_finished_at"> · 客户端结束 {{ formatTime(attempt.client_finished_at) }}</template><template v-if="attempt.duplicate"> · 命中去重记录</template></small>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </main>
+</div>
